@@ -13,8 +13,8 @@
 //!                          estimatedSourceBitrateKbps 128, verdict real
 //!   a WAV file             declaredBitrateKbps, bitrateMode and estimatedSourceBitrateKbps null
 //!   mp3_vbr_lp19k5.mp3     declaredBitrateKbps 240, bitrateMode vbr, estimate 240, verdict real
-//! Every row carries algorithmVersion 7 (the defaults since detection v7, RF-16; none of these
-//! fixtures is at 48 kHz, so their verdicts are v5's: lossy-source.md Q25 (d) and (j)).
+//! Every row carries the algorithmVersion of the default parameters (rules.md section 4); none of
+//! these fixtures is at 48 kHz, so their verdicts are v5's: lossy-source.md Q25 (d) and (j).
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
