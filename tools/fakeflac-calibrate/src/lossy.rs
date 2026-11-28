@@ -16,10 +16,10 @@ use crate::report::{
 };
 use crate::split::Split;
 use fakeflac_core::detect::{
-    cutoff_estimate, decide_track, detect_track, expected_cutoff_hz, measure, track_guard,
-    Measurements,
+    cutoff_estimate, decide_track, detect_track, expected_cutoff_hz, measure, reported_cutoff,
+    track_guard, Measurements, StreamInfo,
 };
-use fakeflac_core::{DetectionParams, SuspicionReason, TrackError, Verdict};
+use fakeflac_core::{AudioCodec, DetectionParams, SuspicionReason, TrackError, Verdict};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The three splits of every matrix.
@@ -92,7 +92,7 @@ pub fn evaluate_lossy_row(
     };
     let is_opus = codec.map_or_else(
         || crate::extract::is_opus(&row.path),
-        |codec| codec == fakeflac_core::AudioCodec::Opus,
+        |codec| codec == AudioCodec::Opus,
     );
     if is_opus && lossy.cutoffs.opus.is_none() {
         return LossyRowEval::not_evaluated();
@@ -148,7 +148,9 @@ pub fn evaluate_lossy_row(
     }
 }
 
-/// The cutoff the lossless rules of `params` report for the source of a generated row.
+/// The step cutoff `f_step` of the source of a generated row (rules.md section 2). Since v9 it may
+/// differ from the source's reported cutoff, which is `fe` at a content edge; the source-limited
+/// rule keeps `f_step` (calibration/lossy.md section 4.5, rules.md Q29).
 fn source_cutoff(meta: &RowMeta, params: &DetectionParams) -> Option<f64> {
     let Extracted::Probe(p) = meta.source.as_ref()?.as_ref() else {
         return None;
@@ -669,6 +671,21 @@ pub fn chains(
         .collect()
 }
 
+/// The stream of a row of the lossless domain, for its reported cutoff (rules.md section 2): only
+/// the codec matters there, and a row without a declared lossless codec is judged as lossless.
+fn lossless_stream(row: &LabelRow) -> StreamInfo {
+    let (codec, sample_rate) = match row.extracted.as_ref() {
+        Extracted::Probe(p) => (p.stream.codec, p.sample_rate),
+        Extracted::Error(_) => (None, 0),
+    };
+    StreamInfo {
+        codec: codec.filter(|c| !c.is_lossy()).unwrap_or(AudioCodec::Flac),
+        sample_rate,
+        declared_bitrate_kbps: None,
+        encoder_lowpass_hz: None,
+    }
+}
+
 fn lossless_entry(
     row: &LabelRow,
     e: &RowEval,
@@ -685,7 +702,7 @@ fn lossless_entry(
         fc_hz: e
             .m
             .as_ref()
-            .map(|m| f64::from(cutoff_estimate(m, params).frequency_hz)),
+            .map(|m| f64::from(reported_cutoff(&lossless_stream(row), m, params).frequency_hz)),
         declared_bitrate_kbps: declared,
         watch_id: row.watch_id.clone(),
     }

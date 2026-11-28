@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 /// The default `--params` (and the baseline of a grid without `baseline`), relative to the repository
 /// root (calibration.md section 2, OQ-18): the params file the app ships, equal by content to
 /// `DetectionParams::default()`.
-pub const DEFAULT_PARAMS: &str = "specs/detection/detection-params.v8.toml";
+pub const DEFAULT_PARAMS: &str = "specs/detection/detection-params.v9.toml";
 /// The default `--config`, relative to the repository root.
 pub const DEFAULT_CONFIG: &str = "specs/calibration/calibration.v5.toml";
 /// The default `--grid`, relative to the repository root.
