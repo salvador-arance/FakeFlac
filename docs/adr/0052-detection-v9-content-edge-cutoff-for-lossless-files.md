@@ -1,6 +1,6 @@
 # ADR-0052: Detection v9: the reported cutoff of a lossless file is its content extent at a content edge
 
-- Status: proposed (G1 pending, with `specs/detection/rules.md` Q24–Q32 on branch `spec/RF-04`)
+- Status: accepted (G1, 2026-11-28: rules.md Q24–Q32 decided with their defaults)
 - Date: 2026-11-21
 
 ## Context and rationale
