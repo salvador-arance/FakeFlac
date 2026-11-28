@@ -194,9 +194,10 @@ fn rf15_deterministic_result() {
 fn rf15_the_default_params_give_the_same_analysis_as_the_v5_file() {
     // Since detection v7 the defaults are the v7 file, whose lossy values are v5's plus
     // [lossy.streaming]: on this 44.1 kHz fixture the analysis is the same but for the
-    // algorithmVersion it carries (detection-lossy.feature, header).
+    // algorithmVersion it carries (detection-lossy.feature, header). Since detection v9 the
+    // defaults are the v9 file, whose [lossy] section is v8's (ADR-0052).
     let mut by_default = analyze_with("mp3_320_lp17k", &DetectionParams::default());
-    assert_eq!(by_default.algorithm_version, 8);
+    assert_eq!(by_default.algorithm_version, 9);
     by_default.algorithm_version = 5;
     assert_eq!(by_default, analyze_with("mp3_320_lp17k", &v5()));
 }
@@ -273,6 +274,9 @@ fn rf15_v5_gives_the_v4_lossless_verdicts() {
         "edge_bump19k3",
         "edge_bump19k3_lp19k5",
         "holes_lp19k5",
+        "edge_bump12k5",
+        "edge_bump12k5_lp12k7",
+        "shelf12k7",
         "short",
         "corrupt",
     ];

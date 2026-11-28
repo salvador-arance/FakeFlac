@@ -5,7 +5,7 @@
 use fakeflac_core::analysis::analyze_track;
 use fakeflac_core::detect::{
     cutoff_estimate, decide, decide_track, expected_cutoff_hz, fake_evidence, lossy_unsupported,
-    Measurements, StreamInfo,
+    reported_cutoff, Measurements, StreamInfo,
 };
 use fakeflac_core::domain::{EvidenceKind, FakeEvidence};
 use fakeflac_core::params::CutoffRow;
@@ -129,10 +129,11 @@ fn rf17_lossless_evidence_matches_each_eligible_rule() {
             items: &[],
         },
         LosslessRow {
+            // Detection v9 (rules.md Q30 (f)): a content edge decided by V3 reports fe.
             case: "gap with an edge step",
             levels: (-20.0, 7.0, 14.22, 19450.0, 22050.0),
             guards: (-47.06, 2.86, 0.32, 17.48),
-            outcome: (Fake, None, 19450.0),
+            outcome: (Fake, None, 22050.0),
             items: &[(GapStep, 7.0, 6.0, 1.0)],
         },
         LosslessRow {
@@ -186,8 +187,9 @@ fn rf17_lossless_evidence_matches_each_eligible_rule() {
         let (verdict, reason, cutoff) = row.outcome;
         assert_eq!(decision.verdict, verdict, "{}", row.case);
         assert_eq!(decision.reasons, reason.as_slice(), "{}", row.case);
+        // The lossless reported cutoff of rules.md section 2 (v9), not the f_step of cutoff_estimate.
         assert_eq!(
-            cutoff_estimate(&m, &params).frequency_hz,
+            reported_cutoff(&stream, &m, &params).frequency_hz,
             cutoff,
             "{}",
             row.case
@@ -479,7 +481,7 @@ fn params_file(version: u32) -> DetectionParams {
     params
 }
 
-/// The default parameters and those of every params file the core loads (v2 to v8).
+/// The default parameters (v9) and those of every params file the core loads (v2 to v8).
 fn every_params() -> Vec<(String, DetectionParams)> {
     let mut sets = vec![("the defaults".to_string(), DetectionParams::default())];
     for version in 2..=8 {

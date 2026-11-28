@@ -236,6 +236,25 @@ pub fn is_edge_step(m: &Measurements, params: &DetectionParams) -> bool {
         && m.step_db < edge.max_step_db
 }
 
+/// Section 2, `ContentEdge` (v9): `EdgeStep` without `InRange(fs)`: the params have `[edge]`, `fs`,
+/// `D_Q` and `R` are defined, `D_Q < max_median_step_db`, `R >= min_residual_db` and
+/// `D < max_step_db`. It does not read `edge.content_edge_cutoff`.
+pub fn is_content_edge(_m: &Measurements, _params: &DetectionParams) -> bool {
+    todo!("RF-04 detection v9: ContentEdge (rules.md section 2)")
+}
+
+/// Section 2, "Reported cutoff" (v9): the cutoff a track reports, by codec. For a lossless codec,
+/// `fe` with steepness 0 when `ContentCutoff` holds (the params have `edge.content_edge_cutoff =
+/// true`, `D >= step_suspicious_db`, `ContentEdge`, and the verdict was not decided by V6, V7 or V8);
+/// otherwise, and for every lossy codec, `cutoff_estimate` (the step cutoff `f_step`).
+pub fn reported_cutoff(
+    _stream: &StreamInfo,
+    _m: &Measurements,
+    _params: &DetectionParams,
+) -> CutoffEstimate {
+    todo!("RF-04 detection v9: the reported cutoff of rules.md section 2")
+}
+
 /// Section 2, "Reported cutoff": `fs` and its steepness when `D >= step_suspicious_db`,
 /// otherwise `fe` and 0. `noise_floor_db` is `F`. `params.fft.band_hz` must equal the `band_hz` of the spectra
 /// that produced `m` (the audio adapter builds them from it).

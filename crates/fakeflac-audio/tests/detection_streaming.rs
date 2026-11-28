@@ -370,6 +370,9 @@ fn rf16_v7_gives_the_v6_lossless_verdicts() {
         "edge_bump19k3",
         "edge_bump19k3_lp19k5",
         "holes_lp19k5",
+        "edge_bump12k5",
+        "edge_bump12k5_lp12k7",
+        "shelf12k7",
     ];
     let mut failures = Vec::new();
     for name in signals {

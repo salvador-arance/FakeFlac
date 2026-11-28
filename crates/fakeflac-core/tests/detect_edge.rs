@@ -32,6 +32,8 @@ fn v6_explicit() -> DetectionParams {
             max_median_step_db: 3.0,
             min_residual_db: 15.0,
             max_step_db: 16.0,
+            // v9 (rules.md section 4): a v6 file has no content_edge_cutoff (false).
+            content_edge_cutoff: false,
         }),
         ..v6()
     }
