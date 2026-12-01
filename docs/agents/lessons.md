@@ -59,3 +59,8 @@
 
 - **What happened (three agents in one feature):** after `cd /c/Workspaces/FakeFlac` in Git Bash, `npm run test` or `npx vitest` failed on every file ("Vitest failed to find the runner", "no tests"); `npx svelte-check` also reported a missing `esrap`. The working directory resolved to `c:` and modules loaded twice under `c:` and `C:`. The test author, the orchestrator and the reviewer each lost time on it; the reviewer could not verify the frontend. `just check` is not affected. Separately, the test author's `python -` fallback hit the Windows Store `python.exe` stub and hung for 7 hours.
 - **Harness fix:** none. The owner declined the proposed `CLAUDE.md` rule on 2026-11-02; orchestrators may still pass the hint in agent briefs.
+
+## Protected src-tauri tests missed when the defaults change (2026-11-28, RF-04 v9)
+
+- **What happened:** the RF-04 v9 test stage updated the `algorithm_version` 8 → 9 checks listed in rules.md Q30 (i) and ran `just check`, which does not run the src-tauri tests. `src-tauri/tests/export_csv.rs` (not in the list) still expected 8; the implementer found it with `just check-app` and stopped, and a second test round fixed it after the `feat` commit. The same test author also wrote temporary files to the session scratchpad, outside the repository.
+- **Proposed harness fix (owner to decide):** when a spec changes the default params, `algorithm_version` or any contract-visible value, the test stage greps `src-tauri/tests/` too and runs `just check-app` before committing; briefs repeat that scratch files go under `target/`.
