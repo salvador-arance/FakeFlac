@@ -16,7 +16,7 @@
 - Everything in the previous blocks.
 
 **Blockers / questions for the human**
-- Lesson recorded in `lessons.md` (src-tauri protected tests missed by the test stage); the proposed harness fix (test stage runs `just check-app` when defaults or contract-visible values change) needs your decision.
+- None. The lessons.md harness fix (test stage sweeps src-tauri tests and runs `just check-app`) was approved and applied on 2026-12-01.
 
 **Next step:** after merging #223, the original line: #188 (with #186 in parallel; spike #214 can start).
 

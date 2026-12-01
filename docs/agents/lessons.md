@@ -63,4 +63,4 @@
 ## Protected src-tauri tests missed when the defaults change (2026-11-28, RF-04 v9)
 
 - **What happened:** the RF-04 v9 test stage updated the `algorithm_version` 8 → 9 checks listed in rules.md Q30 (i) and ran `just check`, which does not run the src-tauri tests. `src-tauri/tests/export_csv.rs` (not in the list) still expected 8; the implementer found it with `just check-app` and stopped, and a second test round fixed it after the `feat` commit. The same test author also wrote temporary files to the session scratchpad, outside the repository.
-- **Proposed harness fix (owner to decide):** when a spec changes the default params, `algorithm_version` or any contract-visible value, the test stage greps `src-tauri/tests/` too and runs `just check-app` before committing; briefs repeat that scratch files go under `target/`.
+- **Harness fix (approved by the owner, 2026-12-01):** `test-author.md` and `/feature` step 2: when a spec changes the default params, `algorithm_version` or any contract-visible value, the test stage greps `src-tauri/tests/` too and runs `just check-app` before committing; briefs repeat that scratch files go under `target/`.
