@@ -3,6 +3,8 @@
 //! analysed with the parameters of `detection-params.v5.toml` and with DetectionParams v6 (the
 //! defaults, which since detection v7 give v6's lossless results; the step that checks
 //! `algorithmVersion 6` uses `detection-params.v6.toml`, lossy-source.md Q25 (a) and (j)). The
+//! defaults since detection v9 are the v9 file, which with Q27 (2) of rules.md keeps v6's cutoffs on
+//! every fixture of "Edge-step fixtures": `edge_bump19k3` is decided by V6 (ADR-0052). The
 //! rule-level scenarios are in `crates/fakeflac-core/tests/detect_edge.rs`, the parameter files in
 //! `params_edge.rs`. Spec: `specs/detection/rules.md`, ADR-0042.
 //!
@@ -157,6 +159,9 @@ fn rf04_v6_gives_the_v5_verdicts_on_every_other_fixture() {
         "shelf19k5_bursts",
         "edge_bump19k3_lp19k5",
         "holes_lp19k5",
+        "edge_bump12k5",
+        "edge_bump12k5_lp12k7",
+        "shelf12k7",
     ];
     let (old_params, new_params) = (v5(), v6());
     let mut failures = Vec::new();
@@ -221,6 +226,7 @@ fn reference(name: &str) -> Reference {
         max_median_step_db: 3.0,
         min_residual_db: 15.0,
         max_step_db: 16.0,
+        content_edge_cutoff: false,
     });
     let top_hz = spectra.nyquist_hz() - p.bands.nyquist_guard_hz;
     let mut floor: Vec<f64> = (0..spectra.mean_db.len())

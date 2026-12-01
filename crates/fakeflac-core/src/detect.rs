@@ -1,7 +1,8 @@
 //! Detection rules (RF-03, RF-04, RF-15): the v6 rules for lossless files (v4 plus the edge step,
-//! `specs/detection/rules.md`) and the v5 rules L0 to L6 for lossy files, which estimate the source
-//! bitrate, with rule L6a of v7 (`specs/detection/lossy-source.md`). Pure functions: no I/O, every
-//! number comes from `DetectionParams`.
+//! `specs/detection/rules.md`) with the reported cutoff of v9 (content edge, ADR-0052), and the v5
+//! rules L0 to L6 for lossy files, which estimate the source bitrate, with rule L6a of v7
+//! (`specs/detection/lossy-source.md`). Pure functions: no I/O, every number comes from
+//! `DetectionParams`.
 
 use crate::domain::{
     AudioCodec, CutoffEstimate, EvidenceKind, FakeEvidence, SuspicionReason, TrackError, Verdict,
@@ -236,6 +237,56 @@ pub fn is_edge_step(m: &Measurements, params: &DetectionParams) -> bool {
         && m.step_db < edge.max_step_db
 }
 
+/// Section 2, `ContentEdge` (v9): `EdgeStep` without `InRange(fs)`: the params have `[edge]`, `fs`,
+/// `D_Q` and `R` are defined, `D_Q < max_median_step_db`, `R >= min_residual_db` and
+/// `D < max_step_db`. It does not read `edge.content_edge_cutoff`.
+pub fn is_content_edge(m: &Measurements, params: &DetectionParams) -> bool {
+    let (Some(edge), Some(_), Some(d_q), Some(r)) =
+        (&params.edge, m.step_hz, m.median_step_db, m.residual_db)
+    else {
+        return false;
+    };
+    d_q < edge.max_median_step_db && r >= edge.min_residual_db && m.step_db < edge.max_step_db
+}
+
+/// Section 2, "Reported cutoff" (v9): the cutoff a track reports, by codec. For a lossless codec,
+/// `fe` with steepness 0 when `ContentCutoff` holds (the params have `edge.content_edge_cutoff =
+/// true`, `D >= step_suspicious_db`, `ContentEdge`, and the verdict was not decided by V6, V7 or V8);
+/// otherwise, and for every lossy codec, `cutoff_estimate` (the step cutoff `f_step`).
+pub fn reported_cutoff(
+    stream: &StreamInfo,
+    m: &Measurements,
+    params: &DetectionParams,
+) -> CutoffEstimate {
+    if stream.codec.is_lossy() {
+        cutoff_estimate(m, params)
+    } else {
+        lossless_cutoff(m, params)
+    }
+}
+
+/// The reported cutoff of a lossless track (section 2): `fe` and 0 when `ContentCutoff` holds,
+/// otherwise `cutoff_estimate`.
+fn lossless_cutoff(m: &Measurements, params: &DetectionParams) -> CutoffEstimate {
+    if is_content_cutoff(m, params) {
+        CutoffEstimate {
+            frequency_hz: m.extent_hz as f32,
+            steepness_db_per_khz: 0.0,
+            noise_floor_db: m.noise_floor_db as f32,
+        }
+    } else {
+        cutoff_estimate(m, params)
+    }
+}
+
+/// Section 2, `ContentCutoff` (v9), for a lossless track.
+fn is_content_cutoff(m: &Measurements, params: &DetectionParams) -> bool {
+    params.edge.as_ref().is_some_and(|e| e.content_edge_cutoff)
+        && m.step_db >= params.verdict.step_suspicious_db
+        && is_content_edge(m, params)
+        && decided_rule(m, params) != LosslessRule::AmbiguousStep
+}
+
 /// Section 2, "Reported cutoff": `fs` and its steepness when `D >= step_suspicious_db`,
 /// otherwise `fe` and 0. `noise_floor_db` is `F`. `params.fft.band_hz` must equal the `band_hz` of the spectra
 /// that produced `m` (the audio adapter builds them from it).
@@ -294,42 +345,68 @@ fn lossless_fake_rules(m: &Measurements, params: &DetectionParams, in_range: boo
     )
 }
 
-/// Section 3, rows V2 to V10, evaluated in order (V1 is decided before the spectra exist).
-pub fn decide(m: &Measurements, params: &DetectionParams) -> (Verdict, Vec<SuspicionReason>) {
+/// The row of section 3 that decided a lossless verdict, grouped by outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LosslessRule {
+    /// V2.
+    LowHighFrequency,
+    /// V3, V4.
+    Fake,
+    /// V5.
+    Gaps,
+    /// V6, V7, V8.
+    AmbiguousStep,
+    /// V9.
+    Gradual,
+    /// V10.
+    Real,
+}
+
+/// Section 3, rows V2 to V10, evaluated in order: the first that holds.
+fn decided_rule(m: &Measurements, params: &DetectionParams) -> LosslessRule {
     let v = &params.verdict;
     let d = m.step_db;
     let fs = m.step_hz;
     let in_range = in_lossy_range(m, params);
     let (gap_fake, cutoff_fake) = lossless_fake_rules(m, params, in_range);
     if m.high_frequency_db < v.low_hf_threshold_db {
-        // V2
-        (
-            Verdict::Suspicious,
-            vec![SuspicionReason::LowHighFrequencyContent],
-        )
+        LosslessRule::LowHighFrequency
     } else if gap_fake || cutoff_fake {
-        // V3, V4
-        (Verdict::Fake, vec![])
+        LosslessRule::Fake
     } else if m.gap_db >= v.gap_suspicious_db {
-        // V5
-        (Verdict::Suspicious, vec![SuspicionReason::HighBandGaps])
+        LosslessRule::Gaps
     } else if (d >= v.step_suspicious_db && in_range)
         || (d >= v.step_low_suspicious_db && fs.is_some_and(|f| f < v.lossy_min_cutoff_hz))
         || (d >= v.step_high_suspicious_db
             && fs.is_some_and(|f| f >= v.fake_max_cutoff_hz && f < v.ambiguous_max_cutoff_hz))
     {
-        // V6, V7, V8
-        (Verdict::Suspicious, vec![SuspicionReason::AmbiguousCutoff])
+        LosslessRule::AmbiguousStep
     } else if d < v.step_suspicious_db && m.extent_hz < v.gradual_min_cutoff_hz {
-        // V9
-        (Verdict::Suspicious, vec![SuspicionReason::GradualRolloff])
+        LosslessRule::Gradual
     } else {
-        // V10
-        (Verdict::Real, vec![])
+        LosslessRule::Real
     }
 }
 
-/// Sections 1 (silence) and 3: verdict. `None` means every frame was silent.
+/// Section 3, rows V2 to V10, evaluated in order (V1 is decided before the spectra exist).
+pub fn decide(m: &Measurements, params: &DetectionParams) -> (Verdict, Vec<SuspicionReason>) {
+    match decided_rule(m, params) {
+        LosslessRule::LowHighFrequency => (
+            Verdict::Suspicious,
+            vec![SuspicionReason::LowHighFrequencyContent],
+        ),
+        LosslessRule::Fake => (Verdict::Fake, vec![]),
+        LosslessRule::Gaps => (Verdict::Suspicious, vec![SuspicionReason::HighBandGaps]),
+        LosslessRule::AmbiguousStep => {
+            (Verdict::Suspicious, vec![SuspicionReason::AmbiguousCutoff])
+        }
+        LosslessRule::Gradual => (Verdict::Suspicious, vec![SuspicionReason::GradualRolloff]),
+        LosslessRule::Real => (Verdict::Real, vec![]),
+    }
+}
+
+/// Sections 1 (silence) and 3: verdict and reported cutoff of a lossless track. `None` means every
+/// frame was silent.
 pub fn detect(spectra: Option<&BandSpectra>, params: &DetectionParams) -> Detection {
     let Some(spectra) = spectra else {
         return Detection {
@@ -343,7 +420,7 @@ pub fn detect(spectra: Option<&BandSpectra>, params: &DetectionParams) -> Detect
     Detection {
         verdict,
         reasons,
-        cutoff: Some(cutoff_estimate(&m, params)),
+        cutoff: Some(lossless_cutoff(&m, params)),
     }
 }
 
@@ -700,7 +777,7 @@ pub(crate) fn detect_track_with_measurements(
         TrackDetection {
             verdict: d.verdict,
             reasons: d.reasons,
-            cutoff: Some(cutoff_estimate(&m, params)),
+            cutoff: Some(reported_cutoff(stream, &m, params)),
             estimated_source_bitrate_kbps: d.estimated_source_bitrate_kbps,
             error: d.error,
         },

@@ -299,11 +299,23 @@ fn rf14_unsupported_opus_streams() {
 fn rf14_short_opus() {
     assert_truth("opus_short", &analyze("opus_short"));
 }
-/// Scenario: The defaults are the v8 file; Invalid Opus rows are rejected.
+/// Scenario: The defaults are the v9 file; Invalid Opus rows are rejected.
 #[test]
 fn rf15_opus_params() {
+    // The defaults are the v9 file; without edge.content_edge_cutoff they are the v8 file.
+    let defaults = DetectionParams::default();
+    assert_eq!(defaults, v(9));
+    let mut without_key = defaults.clone();
+    without_key.algorithm_version = 8;
+    without_key.edge.as_mut().unwrap().content_edge_cutoff = false;
+    assert_eq!(without_key, v(8));
+    let a = analyze_track(
+        &SymphoniaAnalyzer,
+        &entry(&opus::fixture("opus_128_fb")),
+        &defaults,
+    );
+    assert_eq!(a.algorithm_version, 9);
     let p = v(8);
-    assert_eq!(p, DetectionParams::default());
     p.validate().unwrap();
     let mut without = p.clone();
     without.algorithm_version = 7;
@@ -499,6 +511,9 @@ fn rf15_v8_preserves_all_non_opus_results() {
         "edge_bump19k3",
         "edge_bump19k3_lp19k5",
         "holes_lp19k5",
+        "edge_bump12k5",
+        "edge_bump12k5_lp12k7",
+        "shelf12k7",
     ] {
         paths.push(common::fixture(name, common::Container::Flac));
     }

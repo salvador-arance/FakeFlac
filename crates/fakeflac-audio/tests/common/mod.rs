@@ -280,6 +280,19 @@ fn signal(name: &str) -> Spec {
         "edge_bump19k3" => edge_bump(sr, secs),
         "edge_bump19k3_lp19k5" => exact_lowpass(edge_bump(sr, secs), sr, 19_500.0),
         "holes_lp19k5" => holes_lp19k5(sr, secs),
+        // Reported-cutoff fixtures (added with algorithm_version 9, fixtures.md, "Reported cutoff").
+        "edge_bump12k5" => edge_bump12k5(sr, secs),
+        "edge_bump12k5_lp12k7" => exact_lowpass(edge_bump12k5(sr, secs), sr, 12_700.0),
+        "shelf12k7" => shaped_noise(
+            sr,
+            secs,
+            |f| {
+                pink(f)
+                    * db_to_gain(rolloff13k_db(f))
+                    * if f < 12_750.0 { 1.0 } else { db_to_gain(-8.5) }
+            },
+            21,
+        ),
         other => panic!("unknown fixture {other}"),
     };
     let mut samples = samples;
@@ -367,6 +380,33 @@ fn edge_bump(sr: u32, secs: f64) -> Vec<f64> {
         .zip(&bump)
         .map(|((r, w), b)| r + w + b)
         .collect()
+}
+
+/// The gain of "the 13 kHz roll-off base" (fixtures.md, "Reported cutoff"): 0 dB below 13 kHz and
+/// -3 dB per kHz above it.
+fn rolloff13k_db(f: f64) -> f64 {
+    if f < 13_000.0 {
+        0.0
+    } else {
+        -3.0 * (f - 13_000.0) / 1000.0
+    }
+}
+
+/// `edge_bump12k5` (fixtures.md, "Reported cutoff"). The 13 kHz roll-off base (pink noise times
+/// `rolloff13k_db`), plus a bump: independent pink noise times the short gate (open 0.25 s of every
+/// 2 s), exactly band-limited to [12400, 12700) Hz, whose band level while open is 17 dB above the
+/// base's band level at 12.55 kHz (the base has no roll-off there, so the bump is +17 dB).
+fn edge_bump12k5(sr: u32, secs: f64) -> Vec<f64> {
+    let base = shaped_noise(sr, secs, |f| pink(f) * db_to_gain(rolloff13k_db(f)), 19);
+    let bump_db = rolloff13k_db(12_550.0) + 17.0;
+    let source = shaped_noise(sr, secs, |f| pink(f) * db_to_gain(bump_db), 20);
+    let gated: Vec<f64> = source
+        .iter()
+        .enumerate()
+        .map(|(i, v)| v * gate_open(i as f64 / f64::from(sr) % 2.0, 0.0, 0.25))
+        .collect();
+    let bump = exact_bandlimit(gated, sr, 12_400.0, 12_700.0);
+    base.iter().zip(&bump).map(|(b, x)| b + x).collect()
 }
 
 /// `holes_lp19k5` (fixtures.md, "Edge step"). Base: pink noise below 18.5 kHz kept as is, plus the

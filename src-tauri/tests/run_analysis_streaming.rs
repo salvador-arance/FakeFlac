@@ -2,7 +2,7 @@
 //! `specs/features/detection-streaming-source.feature`, "A 48 kHz rip with a Unicode name is
 //! flagged in a real run and left unchanged". A real temp folder with synthetic lossy fixtures
 //! written by the bitstream writers of `specs/detection/lossy-fixtures.md` (included by path from
-//! `crates/fakeflac-audio/tests/common/lossy.rs`, ADR-0036); the default parameters (v7).
+//! `crates/fakeflac-audio/tests/common/lossy.rs`, ADR-0036); the default parameters.
 //!
 //! Names chosen by the test author: `dto::SuspicionReason::StreamingSampleRate`, serialised
 //! `streamingSampleRate` (contract version 6, `specs/contracts/commands.md`).
@@ -92,14 +92,14 @@ fn rf16_a_48k_rip_with_a_unicode_name_is_flagged_in_a_real_run_and_left_unchange
     let all = dones(&events);
     assert_eq!(all.len(), 2);
 
-    // The 48 kHz rip: suspicious, ["streamingSampleRate"], 48000, 320, no estimate, version 7.
+    // The 48 kHz rip: suspicious, ["streamingSampleRate"], 48000, 320, no estimate, the version of the defaults.
     let rip = done(&all, RIP);
     assert_eq!(rip.verdict, Verdict::Suspicious, "{rip:#?}");
     assert_eq!(rip.reasons, vec![SuspicionReason::StreamingSampleRate]);
     assert_eq!(rip.info.sample_rate, 48_000);
     assert_eq!(rip.info.declared_bitrate_kbps, Some(320));
     assert_eq!(rip.estimated_source_bitrate_kbps, None);
-    assert_eq!(rip.algorithm_version, 8);
+    assert_eq!(rip.algorithm_version, 9);
     assert_eq!(
         serde_json::to_value(&rip.reasons).unwrap(),
         serde_json::json!(["streamingSampleRate"]),

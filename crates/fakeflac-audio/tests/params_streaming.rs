@@ -142,7 +142,7 @@ fn rf16_the_default_params_are_accepted_and_have_a_streaming_section() {
 fn rf16_the_defaults_keep_the_v7_streaming_section() {
     let v7 = accepted_file(V7);
     let defaults = DetectionParams::default();
-    assert_eq!(defaults.algorithm_version, 8);
+    assert_eq!(defaults.algorithm_version, 9);
     assert_eq!(
         defaults.lossy.as_ref().unwrap().streaming,
         v7.lossy.as_ref().unwrap().streaming

@@ -2,6 +2,24 @@
 
 > Newest block first. Read the first block before starting. Updated with `/handoff`.
 
+## 2026-12-01 - RF-04 detection v9 implemented (`feat/RF-04`, PR #223, G2 pending)
+
+**Done**
+- G1: spec PR #220 merged; the owner took the defaults of rules.md Q24–Q32 on 2026-11-28, recorded in 79eed2b (ADR-0052 accepted, v9 params header, traceability).
+- `/feature RF-04` on `feat/RF-04`, PR #223: tests 2f5487b (core, audio and a src-tauri real run; Q30 (i) protected tests, listed in the commit body), implementation 1d49610 (`is_content_edge`, `reported_cutoff`, defaults v9, calibrate default v9; the V2–V10 chain is a private `decided_rule` enum with the same verdicts), second test round fad188d (`src-tauri/tests/export_csv.rs` still expected version 8: missed because `just check` does not run src-tauri tests), docs 9114eb5 (`backend.md`, calibrate skill + `just agents-sync`, `calibration/lossy.md` 4.5, traceability).
+- Review: no blocking findings. `just ci` green, `just privacy-check --base main` 0 matches.
+
+**Pending**
+- Owner, at G2: review and merge PR #223.
+- Improvements left from the review (optional): `is_content_cutoff` re-runs the rule chain (could take the decided rule); `src-tauri/tests/run_analysis_reported_cutoff.rs` duplicates the fixture generators and carries its own 2^21-point FFT.
+- Drafts to align later: RNF-14 ("v2–v8") and RP-13 ("baseline on detection v8"); RF-20 must pick `f_step` or the reported cutoff for lossless estimates.
+- Everything in the previous blocks.
+
+**Blockers / questions for the human**
+- Lesson recorded in `lessons.md` (src-tauri protected tests missed by the test stage); the proposed harness fix (test stage runs `just check-app` when defaults or contract-visible values change) needs your decision.
+
+**Next step:** after merging #223, the original line: #188 (with #186 in parallel; spike #214 can start).
+
 ## 2026-11-21 - RF-04 detection v9: the reported cutoff of a lossless file is not a narrow content edge (`spec/RF-04`, G1 pending)
 
 **Done**

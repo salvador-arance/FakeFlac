@@ -1,4 +1,4 @@
-//! `DetectionParams` (S4, ADR-0011). Mirrors `specs/detection/detection-params.v8.toml`;
+//! `DetectionParams` (S4, ADR-0011). Mirrors `specs/detection/detection-params.v9.toml`;
 //! a test checks that `Default` equals that file. Values are data, never constants in the algorithm.
 
 use serde::{Deserialize, Serialize};
@@ -122,6 +122,10 @@ pub struct EdgeParams {
     pub max_median_step_db: f64,
     pub min_residual_db: f64,
     pub max_step_db: f64,
+    /// v9 (rules.md sections 2 and 4, ADR-0052): report `fe` at a content edge. Optional; absent
+    /// means `false`.
+    #[serde(default)]
+    pub content_edge_cutoff: bool,
 }
 
 /// The `[lossy]` section (lossy-source.md section 6).
@@ -207,11 +211,11 @@ pub struct SpectrogramParams {
 }
 
 impl Default for DetectionParams {
-    /// DetectionParams v8: the values of `specs/detection/detection-params.v8.toml`
+    /// DetectionParams v9: the values of `specs/detection/detection-params.v9.toml`
     /// (a test checks the equality).
     fn default() -> Self {
         DetectionParams {
-            algorithm_version: 8,
+            algorithm_version: 9,
             input: InputParams {
                 min_duration_s: 5.0,
                 edge_skip_percent: 5.0,
@@ -373,6 +377,7 @@ impl Default for DetectionParams {
                 max_median_step_db: 3.0,
                 min_residual_db: 15.0,
                 max_step_db: 16.0,
+                content_edge_cutoff: true,
             }),
             verdict: VerdictParams {
                 low_hf_threshold_db: -60.0,

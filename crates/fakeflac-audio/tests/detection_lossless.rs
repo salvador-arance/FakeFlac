@@ -3,7 +3,10 @@
 //! defaults since detection v7, RF-16: v6's lossless values plus `[lossy.streaming]`, which no
 //! lossless rule reads; the file and `algorithm_version` 7 in the tests of "Parameters come from the
 //! versioned file", lossy-source.md Q25 (b) and (j)), fixtures of
-//! `specs/detection/fixtures.md`. One test per example row of each Scenario Outline.
+//! `specs/detection/fixtures.md`. One test per example row of each Scenario Outline. Since
+//! detection v9 (ADR-0052, rules.md Q30 (c)) the defaults are `detection-params.v9.toml`, v8 plus
+//! `edge.content_edge_cutoff`; no fixture named here is a content edge, and the scenarios that
+//! analyse every signal (the three v9 fixtures included) use the v2, v3 and v5 files.
 //! Protected after the `test(RF-03,RF-04)` commit; updated for detection v3 in the `test(RF-04)`
 //! commit that follows ADR-0038 and for v4 in the one that follows ADR-0039. The rule-level
 //! scenarios of the full-band guard are in
@@ -438,7 +441,7 @@ fn v3_params_change_only_where_a_lossy_step_removes_the_guard() {
     }
 }
 
-const ALL_FIXTURES: [&str; 24] = [
+const ALL_FIXTURES: [&str; 27] = [
     "full_band",
     "lp16k",
     "lp19k",
@@ -463,6 +466,9 @@ const ALL_FIXTURES: [&str; 24] = [
     "edge_bump19k3",
     "edge_bump19k3_lp19k5",
     "holes_lp19k5",
+    "edge_bump12k5",
+    "edge_bump12k5_lp12k7",
+    "shelf12k7",
 ];
 
 // ---- Scenario: A v2 params file changes only the guarded verdicts (@RF-04) ---------------------
@@ -541,11 +547,15 @@ fn deterministic() {
     );
 }
 
-/// `p` without its `[lossy.streaming]` section (detection v7, RF-16).
+/// `p` without its `[lossy.streaming]` section (detection v7, RF-16), its Opus rows (v8) and its
+/// `edge.content_edge_cutoff` (v9, ADR-0052).
 fn without_streaming(mut p: DetectionParams) -> DetectionParams {
     if let Some(lossy) = p.lossy.as_mut() {
         lossy.streaming = None;
         lossy.cutoffs.opus = None;
+    }
+    if let Some(edge) = p.edge.as_mut() {
+        edge.content_edge_cutoff = false;
     }
     p
 }
@@ -554,11 +564,25 @@ fn without_streaming(mut p: DetectionParams) -> DetectionParams {
 #[test]
 fn default_params_equal_versioned_file() {
     let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../specs/detection/detection-params.v8.toml");
+        .join("../../specs/detection/detection-params.v9.toml");
     let text = std::fs::read_to_string(file).unwrap();
     let from_file: DetectionParams = toml::from_str(&text).unwrap();
     assert_eq!(DetectionParams::default(), from_file);
-    assert_eq!(from_file.algorithm_version, 8);
+    assert_eq!(from_file.algorithm_version, 9);
+    assert!(
+        from_file.edge.as_ref().unwrap().content_edge_cutoff,
+        "v9 sets edge.content_edge_cutoff"
+    );
+    // Their sections and values other than edge.content_edge_cutoff are those of v8 (ADR-0052).
+    let v8_file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../specs/detection/detection-params.v8.toml");
+    let v8: DetectionParams = toml::from_str(&std::fs::read_to_string(v8_file).unwrap()).unwrap();
+    let mut without_key = DetectionParams {
+        algorithm_version: 8,
+        ..DetectionParams::default()
+    };
+    without_key.edge.as_mut().unwrap().content_edge_cutoff = false;
+    assert_eq!(without_key, v8);
     assert!(from_file.lossy.is_some(), "v7 keeps the [lossy] section");
     assert!(
         from_file.lossy.as_ref().unwrap().streaming.is_some(),
@@ -596,10 +620,10 @@ fn default_params_equal_versioned_file() {
 }
 
 #[test]
-fn every_analysis_carries_algorithm_version_8() {
+fn every_analysis_carries_algorithm_version_9() {
     // Analysed, too short and corrupt tracks alike.
     for name in ["lp16k", "silence", "short", "corrupt"] {
-        assert_eq!(analyze(name, Flac).algorithm_version, 8, "{name}");
+        assert_eq!(analyze(name, Flac).algorithm_version, 9, "{name}");
     }
 }
 

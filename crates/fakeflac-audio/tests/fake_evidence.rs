@@ -8,8 +8,8 @@ use common::{entry, fixture, lossy_fixture, opus, Container};
 use fakeflac_audio::SymphoniaAnalyzer;
 use fakeflac_core::analysis::analyze_track;
 use fakeflac_core::detect::{
-    cutoff_estimate, decide_track, detect_track, expected_cutoff_hz, fake_evidence, is_edge_step,
-    is_full_band, measure, track_guard, Measurements, StreamInfo,
+    decide_track, detect_track, expected_cutoff_hz, fake_evidence, is_edge_step, is_full_band,
+    measure, reported_cutoff, track_guard, Measurements, StreamInfo,
 };
 use fakeflac_core::domain::{EvidenceKind, FakeEvidence};
 use fakeflac_core::ports::SpectrumAnalyzer;
@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use EvidenceKind::{CutoffStep, GapStep, Shortfall};
 use Verdict::{Error, Fake, Real, Suspicious};
 
-const SIGNALS: [&str; 24] = [
+const SIGNALS: [&str; 27] = [
     "full_band",
     "lp16k",
     "lp19k",
@@ -45,6 +45,9 @@ const SIGNALS: [&str; 24] = [
     "edge_bump19k3",
     "edge_bump19k3_lp19k5",
     "holes_lp19k5",
+    "edge_bump12k5",
+    "edge_bump12k5_lp12k7",
+    "shelf12k7",
 ];
 
 fn flac(name: &str) -> PathBuf {
@@ -356,9 +359,10 @@ fn rf17_all_fixtures_and_params_match_original_rules() {
         })
     });
     let files: Vec<_> = SIGNALS.into_iter().map(flac).chain(lossy_files).collect();
-    assert_eq!(DetectionParams::default(), params(8));
+    // The defaults are v9 (ADR-0052); v2 to v8 are the older files (fake-evidence.feature).
+    assert_eq!(DetectionParams::default(), params(9));
     std::thread::scope(|scope| {
-        for version in 2..=8 {
+        for version in 2..=9 {
             let files = &files;
             scope.spawn(move || {
                 let p = params(version);
@@ -416,9 +420,11 @@ fn rf17_all_fixtures_and_params_match_original_rules() {
                     if actual.verdict == Fake {
                         let m = measure(probe.spectrum.as_ref().unwrap(), &p);
                         assert_eq!(actual.evidence, expected_items(&m, &stream, &p), "{label}");
+                        // The reported cutoff of rules.md section 2 (v9: fe at a lossless
+                        // content edge decided by V3), not the f_step of cutoff_estimate.
                         assert_eq!(
                             actual.cutoff.as_ref(),
-                            Some(&cutoff_estimate(&m, &p)),
+                            Some(&reported_cutoff(&stream, &m, &p)),
                             "{label}"
                         );
                     }

@@ -227,11 +227,11 @@ fn rf15_opus_measurement_table_and_every_boundary() {
         assert_eq!(actual.error, None);
     }
 }
-/// @RF-15 Scenario: The defaults are the v8 file (pure-data portion).
+/// @RF-15 Scenario: The defaults are the v9 file (pure-data portion; v9 keeps the v8 Opus rows).
 #[test]
 fn rf15_defaults_have_six_opus_rows() {
     let p = DetectionParams::default();
-    assert_eq!(p.algorithm_version, 8);
+    assert_eq!(p.algorithm_version, 9);
     let rows = p.lossy.unwrap().cutoffs.opus.unwrap();
     assert_eq!(rows.len(), 6);
     assert_eq!(

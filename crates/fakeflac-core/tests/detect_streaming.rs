@@ -34,6 +34,8 @@ fn v7() -> DetectionParams {
         ..DetectionParams::default()
     };
     p.lossy.as_mut().expect("lossy defaults").cutoffs.opus = None;
+    // v9 (rules.md section 4): files before v9 have no edge.content_edge_cutoff (false).
+    p.edge.as_mut().expect("edge defaults").content_edge_cutoff = false;
     p
 }
 
@@ -50,6 +52,7 @@ fn v6() -> DetectionParams {
         .as_mut()
         .expect("the defaults have a [lossy] section")
         .streaming = None;
+    p.edge.as_mut().expect("edge defaults").content_edge_cutoff = false;
     p
 }
 

@@ -2,7 +2,7 @@
 # Lossy rules: specs/detection/lossy-source.md (RF-15; rule L6a, RF-16: section 11; Opus, RF-14/RF-15: section 12).
 # v9 = every v8 section and value unchanged, plus edge.content_edge_cutoff = true (rules.md section 2, "Reported cutoff"):
 # a lossless file whose step is a content edge reports the content extent fe as its cutoff. No verdict changes.
-# PROPOSED for G1 (rules.md Q24-Q32).
+# Approved at G1 (2026-11-28, rules.md Q24-Q32: the defaults).
 # Same extraction as v2-v8 ([input] and [fft] unchanged, so cached spectra are reused; EXTRACTION_VERSION unchanged).
 # Changing any value means a new file version and a new algorithm_version (cache invalidation).
 algorithm_version = 9

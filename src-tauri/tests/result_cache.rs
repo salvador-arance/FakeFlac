@@ -408,7 +408,7 @@ fn rf17_gap_only_fake_in_a_real_unicode_run() {
     for (index, analysis) in run.done() {
         let path = &files[index as usize];
         assert_eq!(analysis.info.path, path.to_str().unwrap());
-        assert_eq!(analysis.algorithm_version, 8);
+        assert_eq!(analysis.algorithm_version, 9);
     }
     let fake = run.of(names[0]);
     assert_eq!(fake.verdict, Verdict::Fake, "{fake:?}");

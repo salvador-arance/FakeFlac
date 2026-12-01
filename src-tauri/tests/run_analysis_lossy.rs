@@ -169,7 +169,7 @@ fn rf14_opus_analysis_events_and_audio_are_preserved() {
     );
     let rows = analyses(&events);
     for a in &rows {
-        assert_eq!(a.algorithm_version, 8);
+        assert_eq!(a.algorithm_version, 9);
         assert_eq!(a.info.format, dto::AudioFormat::Opus);
         assert_eq!(a.info.codec, Some(dto::AudioCodec::Opus));
     }

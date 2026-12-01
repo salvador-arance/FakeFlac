@@ -627,7 +627,7 @@ fn expected_sample(size_mb: &str) -> Vec<Expected> {
     let mut v = vec![
         line(TITLE),
         Expected::Run,
-        line("detection: algorithm_version 8, params default"),
+        line("detection: algorithm_version 9, params default"),
         line(&format!("tracks 15 | albums 5 | {size_mb} MB")),
         line(H_CODEC),
         line("|---|---|---|---|---|---|"),
@@ -1170,7 +1170,7 @@ fn rp12_c7_a_copy_of_the_shipped_params_is_custom_and_changes_nothing() {
     let summary = read(&run_dir(&o, &repo).join("summary.md"));
     assert!(
         content_lines(&summary).contains(&format!(
-            "detection: algorithm_version 8, params custom {id}"
+            "detection: algorithm_version 9, params custom {id}"
         )),
         "header names the custom params by hash:\n{summary}"
     );
