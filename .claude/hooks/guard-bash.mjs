@@ -1,5 +1,6 @@
 // PreToolUse (Bash/PowerShell): block destructive commands and the human-only gates (RP-02, RP-06).
-import { readInput, block } from './_lib.mjs'
+import { execFileSync } from 'node:child_process'
+import { readInput, block, projectDir } from './_lib.mjs'
 
 const input = readInput()
 const cmd = String(input.tool_input?.command ?? '')
@@ -7,7 +8,8 @@ if (!cmd) process.exit(0)
 
 const rules = [
   [/\bgit\s+push\b[^\n;|&]*(--force\b|--force-with-lease\b|\s-f\b)/i, 'force-push is not allowed'],
-  [/\bgit\s+push\b[^\n;|&]*\b(origin\s+)?(HEAD:)?(refs\/heads\/)?main\b/i, 'pushing to main is not allowed (gate G2 is human)'],
+  // A refspec naming main: `main`, `HEAD:main`, `+main`, `refs/heads/main` (not `feat/x-main` or `origin/main` in prose).
+  [/\bgit\s+push\b[^\n;|&]*(^|[\s:+])(refs\/heads\/)?main(?=$|[\s;|&])/i, 'pushing to main is not allowed (gate G2 is human)'],
   [/\bgh\s+pr\s+merge\b/i, 'merging is a human gate (G2, RP-02)'],
   [/\bgh\s+(repo\s+delete|release\s+delete)\b/i, 'destructive gh operation'],
   [/\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r|-r\s+-f|-f\s+-r)\b/i, 'recursive force delete is not allowed'],
@@ -21,6 +23,39 @@ const rules = [
 ]
 for (const [re, why] of rules) {
   if (re.test(cmd)) block(`Blocked by guard-bash: ${why}.\nCommand: ${cmd}`)
+}
+
+// On main, a commit or a push of the current branch lands on main (lessons.md, 2026-12-01):
+// `git commit`, and `git push` with no refspec (nothing, or only the remote) or with `HEAD`.
+// A command that switches branch first (`git switch`, `git checkout`) is left alone; outside a
+// git repository, or on a detached HEAD, nothing is checked.
+const gitCmds = [...cmd.matchAll(/\bgit\s+(commit|push|switch|checkout)\b([^\n;|&]*)/gi)]
+if (gitCmds.length > 0) {
+  const firstWrite = gitCmds.findIndex((m) => /^(commit|push)$/i.test(m[1]))
+  const switchesFirst = firstWrite > 0 && gitCmds.slice(0, firstWrite).some((m) => /^(switch|checkout)$/i.test(m[1]))
+  if (firstWrite >= 0 && !switchesFirst && currentBranch() === 'main') {
+    for (const m of gitCmds.slice(firstWrite)) {
+      const verb = m[1].toLowerCase()
+      if (verb === 'commit') block(`Blocked by guard-bash: committing on main is not allowed; create a branch first.\nCommand: ${cmd}`)
+      if (verb === 'push') {
+        const args = m[2].trim().split(/\s+/).filter((a) => a && !a.startsWith('-'))
+        if (args.length <= 1 || args.slice(1).some((a) => /^\+?HEAD(:|$)/i.test(a))) {
+          block(`Blocked by guard-bash: the current branch is main, so this push would update main (gate G2 is human).\nCommand: ${cmd}`)
+        }
+      }
+    }
+  }
+}
+
+function currentBranch() {
+  try {
+    return execFileSync('git', ['-C', projectDir(input), 'symbolic-ref', '--short', '-q', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return ''
+  }
 }
 
 // The audio corpus is read-only (ADR-022, RNF-05).

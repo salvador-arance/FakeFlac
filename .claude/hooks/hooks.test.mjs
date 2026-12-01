@@ -74,6 +74,11 @@ for (const [cmd, expected] of [
   ['git push -f', 2],
   ['git push origin main', 2],
   ['git push origin feat/RF-04', 0],
+  ['git push origin HEAD:main', 2],
+  ['git push origin +main', 2],
+  ['git push origin refs/heads/main', 2],
+  ['git push -u origin docs/lesson-push-to-main', 0],
+  ["git commit -m x && cat <<'EOF'\na bare git push to origin/main\nEOF", 0],
   ['gh pr merge 12 --squash', 2],
   ['gh pr view 12', 0],
   ['rm -rf node_modules', 2],
@@ -106,6 +111,47 @@ for (const [cmd, expected] of [
     assert.equal(run('guard-bash.mjs', { tool_input: { command: cmd } }).code, expected)
   })
 }
+
+// On main, a commit or a push of the current branch is blocked (lessons.md, 2026-12-01).
+function runInRepo(branch, cmd) {
+  const proj = mkdtempSync(join(tmpdir(), 'ff-hook-'))
+  try {
+    spawnSync('git', ['init', '-q', '-b', branch, proj])
+    const res = spawnSync('node', [join(here, 'guard-bash.mjs')], {
+      input: JSON.stringify({ tool_input: { command: cmd } }),
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: proj, FAKEFLAC_CORPUS: '' },
+    })
+    return { code: res.status, stderr: res.stderr }
+  } finally {
+    rmSync(proj, { recursive: true, force: true })
+  }
+}
+
+for (const [branch, cmd, expected] of [
+  ['main', 'git push', 2],
+  ['main', 'git push -q', 2],
+  ['main', 'git push -u origin', 2],
+  ['main', 'git push origin HEAD', 2],
+  ['main', 'git commit -q -m "docs: x"', 2],
+  ['main', 'git add -A && git commit -m x && git push -q', 2],
+  ['main', 'git switch -c docs/x && git commit -m x && git push -u origin docs/x', 0],
+  ['main', 'git checkout -b docs/x && git commit -m x', 0],
+  ['main', 'git push -u origin docs/x', 0],
+  ['main', 'git pull --ff-only', 0],
+  ['main', 'git status --short', 0],
+  ['feat/RF-04', 'git push', 0],
+  ['feat/RF-04', 'git commit -m x && git push -q', 0],
+]) {
+  test(`guard-bash: on ${branch}, "${cmd}" -> exit ${expected}`, () => {
+    const r = runInRepo(branch, cmd)
+    assert.equal(r.code, expected, r.stderr)
+  })
+}
+
+test('guard-bash: outside a git repository the branch is not checked', () => {
+  assert.equal(run('guard-bash.mjs', { tool_input: { command: 'git push' } }).code, 0)
+})
 
 test('guard-bash: corpus is read-only', () => {
   const r = run('guard-bash.mjs', { tool_input: { command: 'Remove-Item D:\\music\\corpus\\a.flac' } }, { env: { FAKEFLAC_CORPUS: 'D:\\music\\corpus' } })
